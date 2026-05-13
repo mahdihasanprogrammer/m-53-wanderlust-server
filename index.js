@@ -1,0 +1,133 @@
+const dns = require("node:dns");
+dns.setServers(["8.8.8.8", "8.8.4.4"]);
+
+// export dotenv and config;
+const dotenv = require('dotenv');
+dotenv.config();
+
+// mongo client and uri;
+const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
+const uri = process.env.MONGODB_URI;
+
+// set express server app
+const express = require('express')
+const cors = require('cors')
+const app = express();
+
+// Adds headers: Access-Control-Allow-Origin: *
+app.use(cors())
+app.use(express.json());
+
+const port = process.env.PORT || 8800;
+
+
+
+// Create a MongoClient with a MongoClientOptions object to set the Stable API version
+const client = new MongoClient(uri, {
+    serverApi: {
+        version: ServerApiVersion.v1,
+        strict: true,
+        deprecationErrors: true,
+    }
+});
+
+
+const run = async () => {
+    try {
+        // Connect the client to the server	(optional starting in v4.7)
+        await client.connect();
+
+        const db = client.db('wanderlust');
+        const destinationCollection = db.collection('destinations');
+        const bookingCollection = db.collection('bookings');
+
+
+        // post destination;
+        app.post('/add-destination',async (req,res) =>{
+            const destinationData = req.body;
+            const result = await destinationCollection.insertOne(destinationData);
+            res.send(result);
+            console.log(result)
+        })
+
+
+        // get destinations;
+        app.get('/destinations',async (req,res) =>{
+            const result =await destinationCollection.find().toArray();
+            res.send(result)
+            
+        })
+
+
+        // get single data;
+        app.get('/destinations/:id', async (req, res) =>{
+            const {id} =req.params;
+            const query = {
+                _id: new ObjectId(id)
+            }
+
+            const result =await destinationCollection.findOne(query);
+            res.send(result)
+        })
+
+
+        // patch data;
+        app.patch('/destinations/:id', async (req,res) =>{
+            const id = req.params.id;
+            const query = {_id : new ObjectId(id)};
+            const updateDoc = req.body;
+
+            const updateData =await destinationCollection.updateOne(query,{$set:updateDoc});
+            res.send(updateData) ;
+        })
+
+
+        // delete data;
+        app.delete('/destinations/:id',async(req, res) =>{
+            const {id} = req.params;
+            const query = {_id: new ObjectId(id)};
+            const result =await destinationCollection.deleteOne(query);
+            res.send(result)
+        })
+
+
+        // post booking data in bookingCollection;
+        app.post('/booking', async (req, res)=>{
+            const bookingData = req.body;
+            const insertData =await bookingCollection.insertOne(bookingData);
+            res.send(insertData)
+            console.log(insertData)
+        });
+
+
+
+        // get booking data from db;
+        app.get('/my-bookings/:userId', async (req, res) =>{
+            const {userId} = req.params;
+            const result = await bookingCollection.find({userId:userId}).toArray()
+            res.send(result);
+            console.log(result)
+        })
+
+        // Send a ping to confirm a successful connection
+        await client.db("admin").command({ ping: 1 });
+        console.log("Pinged your deployment. You successfully connected to MongoDB!");
+    }
+
+    finally {
+        // Ensures that the client will close when you finish/error
+        // await client.close();
+    }
+}
+
+app.get('/', (req, res) => {
+    res.send('hello world!')
+})
+
+
+run().catch(console.dir)
+
+app.listen(port, () => {
+    console.log(`server is running on ${port} port`)
+})
+
