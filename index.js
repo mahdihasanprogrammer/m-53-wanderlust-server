@@ -1,6 +1,5 @@
 const dns = require("node:dns");
 dns.setServers(["8.8.8.8", "8.8.4.4"]);
-
 // export dotenv and config;
 const dotenv = require('dotenv');
 dotenv.config();
@@ -37,26 +36,27 @@ const client = new MongoClient(uri, {
 // middleware;
 const verifyToken = async (req, res, next) => {
     const authHeader = req?.headers.authorization;
-    const token = authHeader.split(' ')[1];
 
-    if (!authHeader) {
-        res.status(401).json({ message: 'Unauthorized' })
+     if (!authHeader) {
+      return  res.status(401).json({ message: 'Unauthorized' })
     }
 
+    const token = authHeader.split(' ')[1];
     if (!token) {
-        res.status(401).json({ message: 'Unauthorized' })
+       return res.status(401).json({ message: 'Unauthorized' })
     }
 
     try {
         const JWKS = createRemoteJWKSet(
-            new URL(`${CLIENT_URL}/api/auth/jwks`)
+            new URL(`${process.env.CLIENT_URL}/api/auth/jwks`)
         )
         const { payload } = await jwtVerify(token, JWKS);
+
         console.log(payload)
         next()
     }
     catch (error) {
-        res.status(403).json({ message: 'Forbidden' })
+       return res.status(403).json({ message: 'Forbidden' })
     }
 
 }
@@ -71,6 +71,14 @@ const run = async () => {
         const bookingCollection = db.collection('bookings');
 
 
+        // get featured data;
+        app.get('/featured', async(req, res) =>{
+            const featuredData =await destinationCollection.find().limit(3).toArray();
+            console.log('featured', featuredData)
+            res.send(featuredData)
+        })
+
+        
         // post destination;
         app.post('/add-destination',verifyToken, async (req, res) => {
             const destinationData = req.body;
@@ -159,12 +167,14 @@ const run = async () => {
     }
 }
 
+
+
+run().catch(console.dir)
+
 app.get('/', (req, res) => {
     res.send('hello world!')
 })
 
-
-run().catch(console.dir)
 
 app.listen(port, () => {
     console.log(`server is running on ${port} port`)
